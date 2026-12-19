@@ -3,11 +3,13 @@
 namespace WapplerSystems\FormExtended\Mvc\Property\TypeConverter;
 
 
+use TYPO3\CMS\Core\Log\LogManager;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\CMS\Extbase\Domain\Model\AbstractFileFolder;
 use TYPO3\CMS\Extbase\Error\Error;
 use TYPO3\CMS\Extbase\Property\PropertyMappingConfigurationInterface;
 use TYPO3\CMS\Form\Mvc\Property\Exception\TypeConverterException;
+use TYPO3\CMS\Form\Service\TranslationService;
 use TYPO3\CMS\Form\Slot\ResourcePublicationSlot;
 
 class UploadedFileReferenceConverter extends \TYPO3\CMS\Form\Mvc\Property\TypeConverter\UploadedFileReferenceConverter {
@@ -103,7 +105,21 @@ class UploadedFileReferenceConverter extends \TYPO3\CMS\Form\Mvc\Property\TypeCo
         } catch (TypeConverterException $e) {
             return $e->getError();
         } catch (\Exception $e) {
-            return GeneralUtility::makeInstance(Error::class, $e->getMessage(), $e->getCode());
+            // Do not pass the exception message to the visitor, it may contain paths or other internals
+            // (same handling as TYPO3-CORE-SA-2026-029 in the core converter)
+            GeneralUtility::makeInstance(LogManager::class)->getLogger(static::class)->error(
+                'An unknown error has occurred when converting an uploaded file to a resource',
+                ['exception' => $e]
+            );
+            return GeneralUtility::makeInstance(
+                Error::class,
+                GeneralUtility::makeInstance(TranslationService::class)->translate(
+                    'upload.error.150530348',
+                    null,
+                    'EXT:form/Resources/Private/Language/locallang.xlf'
+                ),
+                1793200460
+            );
         }
 
         $this->convertedResources[$source['tmp_name']] = $resource;
